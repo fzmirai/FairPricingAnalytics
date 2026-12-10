@@ -15,6 +15,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # --------------------------------------------------
 
 find_package(SDL3 CONFIG REQUIRED)
+find_package(SQLite3 REQUIRED)
 
 # --------------------------------------------------
 # Application
@@ -23,6 +24,7 @@ find_package(SDL3 CONFIG REQUIRED)
 add_executable(fair_pricing_analytics
     src/main.cpp
     src/application/Application.cpp
+    src/database/Database.cpp
 
     # Dear ImGui core
     external/imgui/imgui.cpp
@@ -57,4 +59,5 @@ target_include_directories(fair_pricing_analytics
 target_link_libraries(fair_pricing_analytics
     PRIVATE
         SDL3::SDL3
+        SQLite::SQLite3
 )

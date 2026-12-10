@@ -1,5 +1,8 @@
 #pragma once
 
+#include "../database/Database.hpp"
+#include "../domain/PriceHistory.hpp"
+
 #include <SDL3/SDL.h>
 
 class Application
@@ -46,4 +49,11 @@ private:
 
     void draw_stat_card(const char* title, const char* value,
         const char* description);
+
+    Database m_database;
+    std::vector<std::string> m_service_names;
+    std::vector<PriceHistory> m_services;
+    int m_selected_service = 0;
+
+    bool initialize_database();
 };

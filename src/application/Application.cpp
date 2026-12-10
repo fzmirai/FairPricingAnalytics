@@ -66,6 +66,9 @@ bool Application::initialize()
         return false;
     }
 
+    if (!initialize_database())
+        return false;
+
     return true;
 }
 
@@ -224,222 +227,89 @@ void Application::shutdown_imgui()
 
 void Application::render_ui()
 {
-    // Get the main application viewport
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    // Make the main window occupy the entire viewport
+
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
-    constexpr ImGuiWindowFlags window_flags =
+
+    ImGuiWindowFlags window_flags =
         ImGuiWindowFlags_NoTitleBar |
         ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoCollapse |
         ImGuiWindowFlags_NoSavedSettings;
 
-    ImGui::Begin("FairPricingAnalyticsMain", nullptr, window_flags);
-
-    // --------------------------------------------------
-    // Top bar
-    // --------------------------------------------------
-
-    ImGui::BeginChild(
-        "TopBar",
-        ImVec2(0.0f, 55.0f),
-        ImGuiChildFlags_Borders
-    );
-    ImGui::SetCursorPosY(18.0f);
-    ImGui::Text("FairPricingAnalytics");
-    ImGui::SameLine();
-    ImGui::TextDisabled("| Pricing analytics workspace");
-    ImGui::EndChild();
-
-    // --------------------------------------------------
-    // Main body
-    // --------------------------------------------------
-
-    ImGui::BeginChild(
-        "MainBody",
-        ImVec2(0.0f, 0.0f),
-        ImGuiChildFlags_None
+    ImGui::Begin(
+        "FairPricingAnalytics",
+        nullptr,
+        window_flags
     );
 
-    // --------------------------------------------------
-    // Sidebar
-    // --------------------------------------------------
+    ImGui::Text("Evolution des prix des prestations");
 
-    ImGui::BeginChild(
-        "Sidebar",
-        ImVec2(210.0f, 0.0f),
-        ImGuiChildFlags_Borders
-    );
-
-    ImGui::Text("WORKSPACE");
     ImGui::Separator();
+    ImGui::Spacing();
 
-    // Navigation items
-    auto navigation_item = [this](const char* label, Section section)
+    if (m_services.empty())
     {
-        if (ImGui::Selectable(label, m_current_section == section))
-        {
-            m_current_section = section;
-        }
-    };
-
-    navigation_item("Dashboard", Section::Dashboard);
-    navigation_item("Products", Section::Products);
-    navigation_item("Companies", Section::Companies);
-    navigation_item("Pricing", Section::Pricing);
-    navigation_item("Analytics", Section::Analytics);
-
-    ImGui::EndChild();
-
-    // Put the content area next to the sidebar
-    ImGui::SameLine();
-
-    // --------------------------------------------------
-    // Content area
-    // --------------------------------------------------
-
-    ImGui::BeginChild(
-        "Content",
-        ImVec2(0.0f, 0.0f),
-        ImGuiChildFlags_Borders
-    );
-
-    switch (m_current_section)
+        ImGui::Text("Aucune prestation disponible.");
+    }
+    else
     {
-        case Section::Dashboard:
+        // Create an array of C-style strings for ImGui.
+        std::vector<const char*> service_items;
+
+        for (const std::string& name : m_service_names)
         {
-            ImGui::Text("Dashboard");
-            ImGui::TextDisabled(
-                "Overview of your pricing activity"
+            service_items.push_back(name.c_str());
+        }
+
+        // Make sure the selected index is valid.
+        if (m_selected_service >= static_cast<int>(service_items.size()))
+        {
+            m_selected_service = 0;
+        }
+
+        ImGui::Combo(
+            "Prestation",
+            &m_selected_service,
+            service_items.data(),
+            static_cast<int>(service_items.size())
+        );
+
+        ImGui::Spacing();
+
+        const PriceHistory& service =
+            m_services[m_selected_service];
+
+        if (ImPlot::BeginPlot(
+                "Evolution des prix",
+                ImGui::GetContentRegionAvail()))
+        {
+            ImPlot::SetupAxes(
+                "Annee",
+                "Prix (EUR)",
+                ImPlotAxisFlags_AutoFit,
+                ImPlotAxisFlags_AutoFit
             );
-            ImGui::Separator();
-            ImGui::Spacing();
-            if (ImGui::BeginTable(
-                "Statistics",
-                3,
-                ImGuiTableFlags_SizingStretchSame
-            ))
+
+            if (!service.years.empty())
             {
-                ImGui::TableNextColumn();
-
-                draw_stat_card(
-                    "Revenue",
-                    "12 500 EUR",
-                    "Total revenue"
-                );
-
-                ImGui::TableNextColumn();
-
-                draw_stat_card(
-                    "Sales",
-                    "84",
-                    "Total items sold"
-                );
-
-                ImGui::TableNextColumn();
-
-                draw_stat_card(
-                    "Costs",
-                    "7 200 EUR",
-                    "Total expenses"
-                );
-
-                ImGui::EndTable();
-            }
-
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
-            ImGui::Text("Recent activity");
-            ImGui::TextDisabled(
-                "No activity recorded yet."
-            );
-
-            break;
-        }
-
-        case Section::Products:
-        {
-            ImGui::Text("Products");
-            ImGui::Separator();
-
-            ImGui::TextWrapped(
-                "The product catalog will be implemented here."
-            );
-
-            break;
-        }
-
-        case Section::Companies:
-        {
-            ImGui::Text("Companies");
-            ImGui::Separator();
-
-            ImGui::TextWrapped(
-                "Company information will be displayed here."
-            );
-
-            break;
-        }
-
-        case Section::Pricing:
-        {
-            ImGui::Text("Pricing");
-            ImGui::Separator();
-
-            ImGui::TextWrapped(
-                "Pricing strategies and calculations will appear here."
-            );
-
-            break;
-        }
-
-        case Section::Analytics:
-        {
-            ImGui::Text("Analytics");
-            ImGui::Separator();
-
-            static const float days[] = {
-                1.0f, 2.0f, 3.0f, 4.0f,
-                5.0f, 6.0f, 7.0f
-            };
-
-            static const float revenue[] = {
-                1200.0f, 1500.0f, 1350.0f, 1800.0f,
-                2100.0f, 1950.0f, 2500.0f
-            };
-
-            if (ImPlot::BeginPlot(
-                "Revenue over time",
-                ImVec2(-1.0f, 350.0f)
-            ))
-            {
-                ImPlot::SetupAxes(
-                    "Day",
-                    "Revenue (EUR)"
-                );
-
                 ImPlot::PlotLine(
-                    "Revenue",
-                    days,
-                    revenue,
-                    IM_ARRAYSIZE(days)
+                    service.service_name.c_str(),
+                    service.years.data(),
+                    service.prices.data(),
+                    static_cast<int>(service.years.size())
                 );
-
-                ImPlot::EndPlot();
             }
 
-            break;
+            ImPlot::EndPlot();
         }
     }
 
-    ImGui::EndChild(); // Content
-    ImGui::EndChild(); // MainBody
-
-    ImGui::End(); // FairPricingAnalyticsMain
+    ImGui::End();
 }
+
 
 void Application::draw_stat_card(const char* title, const char* value,
     const char* description)
@@ -457,6 +327,33 @@ void Application::draw_stat_card(const char* title, const char* value,
     ImGui::TextDisabled("%s", description);
 
     ImGui::EndChild();
+}
+
+bool Application::initialize_database()
+{
+    if (!m_database.open("data/pricing.db"))
+        return false;
+
+    if (!m_database.initializeSchema())
+        return false;
+
+    if (!m_database.insertDemoData())
+        return false;
+
+    m_service_names = m_database.getServiceNames();
+
+    m_services.clear();
+
+    for (const std::string& name : m_service_names)
+    {
+        m_services.push_back(
+            m_database.getPriceHistory(name)
+        );
+    }
+
+    std::cout << "Database loaded successfully.\n";
+
+    return true;
 }
 
 void Application::run()

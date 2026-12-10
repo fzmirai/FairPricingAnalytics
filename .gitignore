@@ -20,3 +20,9 @@ data/private/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# SQLite databases
+data/*.db
+data/*.db-journal
+data/*.db-shm
+data/*.db-wal
